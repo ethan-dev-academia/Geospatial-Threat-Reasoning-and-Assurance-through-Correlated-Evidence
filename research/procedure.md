@@ -20,6 +20,7 @@ Create four types of case:
 | Uneven sampling | More runs occur in one area. The probability of error stays the same. |
 | Known condition | Errors cluster where a condition documented in the starting model affects both checks. |
 | Known shared map | Both checks use a shared map that the starting model already records and accounts for. |
+| Temporary shared error | Both checks read the same map version, which is wrong only for a window of episodes and then corrected. This gives the time-series layer something to find. |
 
 Generate multiple maps for each case. Split by map before fitting so the final test contains unseen maps. Use development maps to choose settings and calibration maps to fix thresholds and the number of leads to show.
 
@@ -29,9 +30,45 @@ Generate multiple maps for each case. Split by map before fitting so the final t
 2. **Region table.** Show the number and rate of same-run joint mistakes in each preset region.
 3. **Physical geometry.** Plot runs at their coordinates and estimate joint error rates using nearby runs. Start with a distance-weighted estimate. Use all eligible runs in the denominator and show when an area has sparse evidence. Compare against the expected rate after accounting for documented conditions. Look for patterns that cross the preset boundaries.
 
-Use the same underlying data and access to source records in all three views. If time allows, add Kundana's Bayesian model to estimate uncertainty around spatial leads. A plausible wrong map is an optional control for whether reviewers use the actual geometry.
+Use the same underlying data and access to source records in all three views. The spatial view uses the methods in step 3a. A plausible wrong map is an optional control for whether reviewers use the actual geometry.
 
-**Make each flag explainable.** Generate a fixed-format evidence card with the area, eligible run count, observed joint mistakes, expected count given documented conditions, spatial estimate, flag threshold, and run IDs. Include an uncertainty interval if the estimator supports one. Show the baseline and spatial estimates side by side. These are model comparisons. Percentages attributed to a shared cause would require separate evidence. The card gives the human analyst a place to look. The analyst identifies the shared input by inspecting source records.
+## 3a. Spatial and temporal methods
+
+These methods produce the spatial estimate, its uncertainty, and the time window on each evidence card. Fit them on development maps, fix thresholds on calibration maps, and freeze everything before the final test.
+
+**1. Bayesian spatial model with posteriors for A and B.** For each location *i* with `n_i` eligible runs, model A's and B's errors separately:
+
+- `y_A,i ~ Binomial(n_i, p_A,i)` and `y_B,i ~ Binomial(n_i, p_B,i)`
+- `logit(p_k,i) = x_i·β_k + u_k,i + v_k,i` for k = A, B
+
+`x_i` holds the documented conditions. `u_k,i` is the spatially structured effect and `v_k,i` is unstructured noise, using a BYM2 prior so one mixing parameter shows how much leftover variation is spatial. The binomial count handles uneven sampling: a busy area gets more evidence, not a higher rate. Give `u_A` and `u_B` a joint (multivariate CAR) prior. The posterior of their cross-correlation, ρ_AB, measures whether A's and B's errors rise in the same places after documented conditions are accounted for. Also fit the same model to same-run joint mistakes, which remain the main outcome. Fit in Stan, brms or R-INLA.
+
+**2. Moran's I to check the autocorrelation.** Use the same spatial weights matrix throughout.
+
+- *Before fitting:* global Moran's I on A's and B's errors after documented conditions. This checks whether spatial autocorrelation is present at all.
+- *After fitting:* global Moran's I on the model's residuals. It should be close to zero. Remaining autocorrelation means the model has missed spatial structure and its posteriors are not reliable yet.
+
+Get p-values by permutation (step 4 below).
+
+**3. Bivariate LISA.** Compute bivariate local Moran's I between A's spatial effect at each location and the spatially lagged B effect around it. This asks where A's errors are surrounded by B's errors, which is closer to a shared input than two separate hotspot maps. Compute it on each posterior draw. The share of draws in which a location is High-High is its cluster probability, used to rank leads. Control the false discovery rate across locations, or use a cluster-probability threshold fixed on calibration maps.
+
+**4. Permutation nulls.** The data are synthetic, so every statistic gets an empirical null. Record the seeds.
+
+- *Location shuffle* for Moran's I and LISA: conditional permutation of neighbors. For bivariate LISA, shuffle B across locations while holding A fixed.
+- *Pair shuffle* for ρ_AB: pair A's errors from one map with B's errors from another.
+- *Time shuffle* for the time-series models: reorder runs within episodes, which removes clustering in time but keeps the error rate.
+
+Report each statistic as a percentile of its null distribution.
+
+**5. ARIMA–EGARCH on the run stream.** Build a time series of residual joint mistakes per episode or time bin: observed minus what the Bayesian model expects. Fit ARIMA for the mean and EGARCH(1,1) on its residuals for the variance:
+
+`log σ²_t = ω + α(|z_t−1| − E|z|) + γ·z_t−1 + β·log σ²_t−1`
+
+The conditional variance shows the time window of a shock, such as a map version that was wrong for some episodes. γ captures asymmetry: a bad shared input should raise volatility more than an equal shock in the other direction. The window narrows which source records the analyst checks first. Generate runs until the series is long enough to fit (roughly hundreds of points).
+
+**6. GARCH on the detection model.** Fit a GARCH to the detection model's own output over time, such as ρ_AB refit on a rolling window or the cluster probability at a flagged location. This tests whether the detector's flags are stable. If it swings just as much on time-shuffled data, it is reacting to noise.
+
+**Make each flag explainable.** Generate a fixed-format evidence card with the area, eligible run count, observed joint mistakes, expected count given documented conditions, spatial estimate, flag threshold, and run IDs. Add the posterior intervals for A's and B's error rates, the posterior of ρ_AB, the bivariate LISA cluster probability, the Moran's I residual check, the permutation percentile, and the EGARCH time window. Show the baseline and spatial estimates side by side. These are model comparisons. Percentages attributed to a shared cause would require separate evidence. The card gives the human analyst a place to look. The analyst identifies the shared input by inspecting source records.
 
 ## 4. Run the analyst review
 
