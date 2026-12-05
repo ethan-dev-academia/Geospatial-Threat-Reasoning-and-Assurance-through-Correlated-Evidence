@@ -10,4 +10,4 @@ The run log records when and where each simulated case happened and whether its 
 
 This is a Track 2 study of how an interaction missed by the threat model changes a control decision. The same question applies to monitoring for fictional AI infrastructure when separate tools depend on one input. [Apart Research sprint brief](https://apartresearch.com/sprints/threat-intelligence-threat-modelling-2026)
 
-Read the [worked example](examples.md), [research direction](direction.md), [prior work](prior-work.md), and [weekend plan](sprint-plan.md).
+Read the [worked example](examples.md), [research direction](direction.md), [experimental design](experimental-design.md), [prior work](prior-work.md), and [weekend plan](sprint-plan.md).
