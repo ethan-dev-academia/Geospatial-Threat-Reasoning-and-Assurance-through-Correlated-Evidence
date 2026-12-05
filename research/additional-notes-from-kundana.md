@@ -1,7 +1,7 @@
 ﻿# Kundana's contributions
 
-- **Bayesian spatial model.** If time allows, estimate joint errors with a binomial model that accounts for how many runs occurred at each location and expresses uncertainty for sparsely tested places. Measure whether it improves on the distance-weighted estimate in the [procedure](procedure.md).
-- **Local cluster maps.** A local Moran's I map can help visualize nearby errors. The primary outcome still uses both checks from the same run.
-- **Controls.** Test false leads on synthetic maps with no omitted dependency. If review time allows, show a plausible map from another simulation to test whether reviewers use the actual spatial evidence.
+- **Evidence cards.** Give the human analyst a location, eligible run count, observed and expected joint errors, the rule that flagged the area, and the run IDs to inspect. Generate the card from structured data so a reviewer can reproduce it. Keep the suspected source open for the analyst to verify.
+- **Uncertainty and controls.** If time allows, compare a Bayesian binomial spatial model with the distance-weighted baseline. Show its uncertainty and use null maps to measure false leads. Use an optional wrong-map comparison to test whether the correct spatial evidence helps.
+- **Follow-ups.** Local Moran's I can describe neighboring errors. A temporary synthetic map-version error can test whether a time-series model adds a useful investigation window. The main outcome remains both checks being wrong on the same run.
 
-Kundana's full proposal, including temporal and LLM extensions, is in Git commit `165df74`.
+The latest full proposal is in commit `a172d07`.

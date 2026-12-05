@@ -31,6 +31,8 @@ Generate multiple maps for each case. Split by map before fitting so the final t
 
 Use the same underlying data and access to source records in all three views. If time allows, add Kundana's Bayesian model to estimate uncertainty around spatial leads. A plausible wrong map is an optional control for whether reviewers use the actual geometry.
 
+**Make each flag explainable.** Generate a fixed-format evidence card with the area, eligible run count, observed joint mistakes, expected count given documented conditions, spatial estimate, flag threshold, and run IDs. Include an uncertainty interval if the estimator supports one. Show the baseline and spatial estimates side by side. These are model comparisons. Percentages attributed to a shared cause would require separate evidence. The card gives the human analyst a place to look. The analyst identifies the shared input by inspecting source records.
+
 ## 4. Run the analyst review
 
 Give each reviewer the starting threat model, one view, and the same source-inspection budget. Keep the answer key hidden. Use matched maps and vary the order of the views so a reviewer never sees the same case twice. Record:
