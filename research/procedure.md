@@ -14,9 +14,9 @@ Use [Starting threat model v1](baseline-threat-model.md) as the analyst's starti
 
 Use fictional coordinates and a fixed seed. For each run, save its ID, episode, time, location, both check outcomes, and the simulator's separate reference outcome. Save the map versions A and B used in a source log. Use the reference to label whether both checks were wrong **on the same run**.
 
-Run `python pilot.py --output pilot-output` from the repository root for the first prototype. It writes the run log, source records, region table, and spatial evidence cards for each map. The coordinator directory contains case labels and a rule replay summary. Give reviewers only the files for their assigned view, the starting model, and controlled access to the source log. The pilot uses a fixed-radius neighborhood and an exploratory threshold calibrated on held-out control maps.
+Run `python -m experiments.pilot --output pilot-output` from the repository root for the first prototype. It writes the run log, source records, region table, and spatial evidence cards for each map. The coordinator directory contains case labels and a rule replay summary. Give reviewers only the files for their assigned view, the starting model, and controlled access to the source log. The pilot uses a fixed-radius neighborhood and an exploratory threshold calibrated on held-out control maps.
 
-The current pilot generates the first four cases. Add the fifth for the temporal extension:
+The original pilot generates the first four cases. The follow-up study also generates the fifth.
 
 | Case | What to generate |
 |---|---|
@@ -34,51 +34,36 @@ Generate multiple maps for each case. Split by map before fitting so the final t
 2. **Region table.** Show the number and rate of same-run joint mistakes in each preset region.
 3. **Physical geometry.** Plot runs at their coordinates and estimate joint error rates using nearby runs. Start with a distance-weighted estimate. Use all eligible runs in the denominator and show when an area has sparse evidence. Compare against the expected rate after accounting for documented conditions. Look for patterns that cross the preset boundaries.
 
-Use the same underlying data and access to source records in all three views. The current pilot and blind packets use fixed-radius spatial estimates. Step 3a describes the planned Bayesian and temporal extensions. A plausible wrong map is an optional control for whether reviewers use the actual geometry.
+Use the same underlying data and access to source records in all three views. The current pilot and blind packets use fixed-radius spatial estimates. Step 3a runs the Bayesian and temporal follow-up on a separate dataset. A plausible wrong map is an optional control for whether reviewers use the actual geometry.
 
 ## 3a. Spatial and temporal methods
 
-These methods produce the spatial estimate, its uncertainty, and the time window on each evidence card. Fit them on development maps, fix thresholds on calibration maps, and freeze everything before the final test.
+Run the reproducible follow-up with these commands from the repository root. Use matching study settings in the first and third commands.
 
-**1. Bayesian spatial model with posteriors for A and B.** For each location *i* with `n_i` eligible runs, model A's and B's errors separately:
+```powershell
+python -m experiments.study --output pilot-output/refined-study
+python -m experiments.bayesian_spatial pilot-output/refined-study/diagnostic-map.csv --warmup 2500 --draws 5500 --output pilot-output/refined-study/posterior.json --save-draws pilot-output/refined-study/draws.json
+python -m experiments.study --output pilot-output/refined-study --draws pilot-output/refined-study/draws.json --posterior pilot-output/refined-study/posterior.json
+```
 
-- `y_A,i ~ Binomial(n_i, p_A,i)` and `y_B,i ~ Binomial(n_i, p_B,i)`
-- `logit(p_k,i) = x_i·β_k + u_k,i + v_k,i` for k = A, B
+1. **Bayesian A and B models.** Fit the four paired outcomes with separate A and B rates, documented conditions, correlated proper CAR effects, independent cell noise, and a within-run association term. Fit a separate binomial model for the probability of both errors on the same run. Report 90% posterior intervals, split R-hat, and flagged estimates. The spatial correlation describes the fields. The source logs establish the shared input.
 
-`x_i` holds the documented conditions. `u_k,i` is the spatially structured effect and `v_k,i` is unstructured noise, using a BYM2 prior so one mixing parameter shows how much leftover variation is spatial. The binomial count handles uneven sampling: a busy area gets more evidence, not a higher rate. Give `u_A` and `u_B` a joint (multivariate CAR) prior. The posterior of their cross-correlation, ρ_AB, measures whether A's and B's errors rise in the same places after documented conditions are accounted for. Also fit the same model to same-run joint mistakes, which remain the main outcome. Fit in Stan, brms or R-INLA.
+   The prototype fixes the CAR neighbor coupling at 0.85, uses a fixed residual scale, and gives the field correlation a prior proportional to `1 - rho^2` on `(-0.98, 0.98)`. The paired likelihood uses one common within-run association parameter. Since our generator can change within-run association while keeping marginal rates fixed, a fitted spatial correlation can respond to model mismatch. Use the direct joint-error fit for the main outcome and treat the paired spatial correlation as a sensitivity check.
+2. **Global Moran's I.** Compare spatial autocorrelation in context-adjusted cell residuals with a conditional simulation null that preserves locations and run counts. After fitting, compare observed and replicated residuals across posterior draws. These diagnostics address spatial fit on the exported map.
+3. **Bivariate LISA.** Compare A's cell effect with B's neighboring effects. When the paired model passes the exploratory convergence checks, report the share of paired posterior draws in which both are above average. This measures spatial overlap. Keep it separate from same-run joint error and use the direct joint model for that outcome. The script withholds posterior diagnostics for fits with unresolved chain warnings.
+4. **Null comparisons.** Record seeds and use a plus-one correction in shuffled-tail summaries. The local LISA shuffle is exploratory because it breaks B's spatial structure. The cross-map pairing check uses residual-map correlation as a proxy and leaves the Bayesian correlation posterior separate. The temporal null shuffles independent simulated episode scores and recomputes the rolling detector series. The max cutoff for operational spatial flags is calibrated on separate control maps.
+5. **Time of a temporary shared error.** Generate 240 independent episodes with a temporary shared-input case and an uneven-sampling control. Compare an AR(1) mean model with constant variance against a fixed candidate grid for EGARCH(1,1). Report variance fit gains, their shuffle tails, and the peak episode. Report the rolling mean peak separately. A variance peak need not identify the episode when an input changed.
+6. **Detector stability.** Compare constant variance with a GARCH(1,1) grid on AR(1) residuals of the rolling detector score. Recompute the rolling score after every shuffle so the null retains the overlap introduced by the rolling window. The rolling score is a simple proxy for detector output.
 
-**2. Moran's I to check the autocorrelation.** Use the same spatial weights matrix throughout.
+**Evidence cards.** The follow-up exports observed and expected joint errors, eligible run counts, local statistics, and record IDs. A reviewer uses those IDs to inspect the underlying sources. The follow-up ranking evaluation uses the same maps and inspection budget for all three views. The generator fixes individual error probabilities across the hidden-input contrast, and sharing affects the chance of the two errors happening together. The simulation supplies the context-specific baseline rates. The follow-up is a benchmark of automated prioritization. Human review remains a separate evaluation.
 
-- *Before fitting:* global Moran's I on A's and B's errors after documented conditions. This checks whether spatial autocorrelation is present at all.
-- *After fitting:* global Moran's I on the model's residuals. It should be close to zero. Remaining autocorrelation means the model has missed spatial structure and its posteriors are not reliable yet.
 
-Get p-values by permutation (step 4 below).
-
-**3. Bivariate LISA.** Compute bivariate local Moran's I between A's spatial effect at each location and the spatially lagged B effect around it. This asks where A's errors are surrounded by B's errors, which is closer to a shared input than two separate hotspot maps. Compute it on each posterior draw. The share of draws in which a location is High-High is its cluster probability, used to rank leads. Control the false discovery rate across locations, or use a cluster-probability threshold fixed on calibration maps.
-
-**4. Permutation nulls.** The data are synthetic, so every statistic gets an empirical null. Record the seeds.
-
-- *Location shuffle* for Moran's I and LISA: conditional permutation of neighbors. For bivariate LISA, shuffle B across locations while holding A fixed.
-- *Pair shuffle* for ρ_AB: pair A's errors from one map with B's errors from another.
-- *Time shuffle* for the time-series models: reorder runs within episodes, which removes clustering in time but keeps the error rate.
-
-Report each statistic as a percentile of its null distribution.
-
-**5. ARIMA–EGARCH on the run stream.** Build a time series of residual joint mistakes per episode or time bin: observed minus what the Bayesian model expects. Fit ARIMA for the mean and EGARCH(1,1) on its residuals for the variance:
-
-`log σ²_t = ω + α(|z_t−1| − E|z|) + γ·z_t−1 + β·log σ²_t−1`
-
-The conditional variance shows the time window of a shock, such as a map version that was wrong for some episodes. γ captures asymmetry: a bad shared input should raise volatility more than an equal shock in the other direction. The window narrows which source records the analyst checks first. Generate runs until the series is long enough to fit (roughly hundreds of points).
-
-**6. GARCH on the detection model.** Fit a GARCH to the detection model's own output over time, such as ρ_AB refit on a rolling window or the cluster probability at a flagged location. This tests whether the detector's flags are stable. If it swings just as much on time-shuffled data, it is reacting to noise.
-
-**Make each flag explainable.** Generate a fixed-format evidence card with the area, eligible run count, observed joint mistakes, expected count given documented conditions, spatial estimate, flag threshold, and run IDs. Add the posterior intervals for A's and B's error rates, the posterior of ρ_AB, the bivariate LISA cluster probability, the Moran's I residual check, the permutation percentile, and the EGARCH time window. Show the baseline and spatial estimates side by side. These are model comparisons. Percentages attributed to a shared cause would require separate evidence. The card gives the human analyst a place to look. The analyst identifies the shared input by inspecting source records.
 
 ## 4. Run the analyst review
 
-Set up fresh packets with `python blind_review.py setup blind-test`. Start a trial with `python blind_review.py review blind-test trial-01`. Open the matching reviewer packet, and use the prompt to inspect at most 20 distinct source records. Keep the coordinator folder closed until scoring. Finish with a decision and the records that support it. The script saves one response per trial.
+Set up fresh packets with `python -m experiments.blind_review setup blind-test`. Start a trial with `python -m experiments.blind_review review blind-test trial-01`. Open the matching reviewer packet, and use the prompt to inspect at most 20 distinct source records. Keep the coordinator folder closed until scoring. Finish with a decision and the records that support it. The script saves one response per trial.
 
-After all trials, run `python blind_review.py score blind-test`. A matching source citation is a mechanical check. The coordinator reads the explanation before awarding discovery credit.
+After all trials, run `python -m experiments.blind_review score blind-test`. A matching source citation is a mechanical check. The coordinator reads the explanation before awarding discovery credit.
 
 Give each reviewer the starting threat model, one view, and the same source-inspection budget. Keep the answer key hidden. Use matched maps and vary the order of the views so a reviewer never sees the same case twice. Record:
 

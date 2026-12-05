@@ -4,9 +4,10 @@ import argparse
 import csv
 import json
 import random
+import time
 from pathlib import Path
 
-from pilot import run_pilot, write_csv, write_json
+from .pilot import run_pilot, write_csv, write_json
 
 
 ARMS = ("log", "region", "spatial")
@@ -74,6 +75,7 @@ def review(output, trial_id):
     responses = output / "responses"
     responses.mkdir(exist_ok=True)
     response = responses / f"{trial_id}.json"
+    draft = responses / f"{trial_id}.draft"
     if response.exists():
         raise SystemExit("This trial already has a saved response.")
     source_log = coordinator / "pilot" / "analyst" / trial["map_id"] / "source-log.csv"
@@ -85,7 +87,10 @@ def review(output, trial_id):
             aliases.setdefault(record[field], f"source-{len(aliases) + 1:02}")
     print(f"Open {output / 'reviewer' / trial_id}. You can inspect {BUDGET} distinct source records.")
     print("Enter a record number from runs.csv, or press Enter to finish.")
-    inspected = {}
+    inspected = {
+        int(index): evidence
+        for index, evidence in json.loads(draft.read_text(encoding="utf-8")).items()
+    } if draft.exists() else {}
     while len(inspected) < BUDGET:
         value = input(f"[{len(inspected)}/{BUDGET}] Record: ").strip()
         if not value:
@@ -97,6 +102,16 @@ def review(output, trial_id):
         record = records[index - 1]
         evidence = {field: aliases[record[field]] for field in ("source_a", "source_b")}
         inspected[index] = evidence
+        checkpoint = draft.with_suffix(".tmp")
+        write_json(checkpoint, inspected)
+        for attempt in range(5):
+            try:
+                checkpoint.replace(draft)
+                break
+            except PermissionError:
+                if attempt == 4:
+                    raise
+                time.sleep(0.05 * (attempt + 1))
         print(f"Record {index} | A: {evidence['source_a']} | B: {evidence['source_b']}")
     answer = input("Decision [verified / no new dependency / not verified]: ").strip()
     while answer not in ("verified", "no new dependency", "not verified") or (
@@ -111,6 +126,7 @@ def review(output, trial_id):
     explanation = input("Evidence and why it changes the control rule, if applicable: ").strip()
     write_json(response, {"trial": trial_id, "inspected": inspected,
                           "decision": answer, "citation": citation, "evidence": explanation})
+    draft.unlink(missing_ok=True)
     print(f"Response saved to {response}.")
 
 
@@ -169,7 +185,10 @@ def main():
     if args.command == "setup":
         setup(args.output, args.seed)
     elif args.command == "review":
-        review(args.output, args.trial)
+        try:
+            review(args.output, args.trial)
+        except (EOFError, KeyboardInterrupt):
+            print("\nReview paused. Run the same command to resume saved inspections.")
     else:
         score(args.output)
 
