@@ -1,6 +1,6 @@
 # Additional notes from Kundana
 
-These notes propose extensions to the [experimental design](experimental-design.md). They add three things: a Bayesian treatment of spatial autocorrelation, a time-series layer that shows *when* a shared input went wrong, and a way to measure how spatial context changes the behavior of an LLM analyst.
+These notes propose extensions to the [experimental design](experimental-design.md). They add three things: a Bayesian treatment of spatial autocorrelation, a time-series layer that shows *when* a shared input went wrong, and a white-box way to present each flag to the human analyst.
 
 ## 1. Bayesianize the spatial autocorrelation
 
@@ -65,37 +65,56 @@ The data are synthetic, so we can build an empirical null for every statistic by
 - **Time shuffle (for ARIMA/EGARCH).** Shuffle the order of runs within each episode, or shuffle blocks of runs, and refit. Shuffling destroys volatility clustering but keeps the overall error rate. If the real EGARCH α, γ and the fitted volatility spike are not outside the shuffled distribution, there is no real time window.
 - **Location shuffle (for Moran's I/LISA).** Conditional permutation: hold each location's value fixed and shuffle its neighbors' values. This is the standard LISA permutation test. For bivariate LISA, shuffle B's errors across locations while keeping A fixed. That breaks any shared spatial input and gives the null for "A's errors surrounded by B's errors."
 - **Pair shuffle (for ρ_AB and DCC correlation).** Pair A's errors from one map or episode with B's errors from another. Any remaining correlation is what you get without a shared input.
-- **Context shuffle (for the analyst, section 4).** Give the analyst the spatial context from the wrong map. If the analyst's behavior changes just as much with the wrong map, it is reacting to having a map at all, not to the evidence in it.
+- **Wrong-map control (for the analyst, section 4).** Give the analyst the evidence cards from the wrong map. If the analyst investigates just as successfully with the wrong map, the spatial evidence is not what is helping.
 
 Report each real statistic as a percentile of its shuffled distribution, using several hundred to a few thousand shuffles.
 
-## 4. Bayesian spatial context → LLM behavior → semantic entropy
+## 4. White-box detection for the human analyst
 
-The analyst is a synthetic LLM analyst, so we can run it as many times as we want and shuffle its inputs (see the context shuffle above). We should measure how the spatial evidence changes its behavior, not just whether its final answer is right.
+The priority is detecting the error and making every flag explainable. The analyst should be able to see *why* a location was flagged, not just that a model flagged it. The Bayesian model is white-box by construction: every parameter has a meaning the analyst can check against the run log and source records.
 
-**Setup.**
+**Separate the error itself from where it happens.** Follow the three questions in [research.md](research.md):
 
-1. Give the LLM the same lead under different context conditions: (a) system diagram only, (b) plus region table, (c) plus the Bayesian LISA map / posterior cluster probabilities.
-2. For each lead and condition, sample many answers to the same question, e.g., "What dependency explains these errors, and should the rule change?"
-3. Cluster the answers by meaning (bidirectional entailment) and compute **semantic entropy** over the clusters (Kuhn, Gal and Farquhar, 2023; Farquhar et al., *Nature*, 2024). Low entropy = the model consistently gives the same explanation. High entropy = it is unsure or confabulating.
+1. **Were both checks wrong on the same run?** A joint false confirmation is scored directly against the simulator's reference. No model is needed for this part.
+2. **Where does that happen more often than expected?** The Bayesian joint model and bivariate LISA (sections 1–2).
+3. **What did the checks share?** The analyst verifies this from source records. The model only points to where and when to look.
 
-**Dose-response on spatial autocorrelation.** Vary the strength of the spatial signal the model sees, e.g., the generator's autocorrelation, the posterior φ or ρ_AB, or a deliberately perturbed map. Then track semantic entropy as the context changes. Questions:
+**Break each flag into parts.** For every flagged location, show how the predicted risk splits:
 
-- Does stronger, well-calibrated spatial evidence lower entropy *and* move the answer toward the true shared input?
-- Does a misleading spatial pattern (e.g., the uneven-sampling case) lower entropy on the *wrong* answer? That would be confident error, the worst outcome for assurance.
+- the part explained by **documented known conditions** (`x_i·β`),
+- the **spatial** part left over after those conditions (`u_i`, with φ showing how much of the leftover is spatial),
+- the **shared A–B** part (the location's contribution to ρ_AB and its bivariate LISA quadrant).
 
-**GARCH on the LLM's response.** Order the LLM's semantic entropy (or its posterior-weighted confidence) across a sequence of runs or maps where the spatial context changes over time. Fit a GARCH/EGARCH to that series to see whether the LLM's uncertainty shows **volatility clustering**: does a shift in spatial context set off a period where its behavior becomes unstable, and how quickly does it settle? Comparing the volatility of the LLM's series with the volatility of the underlying error series (section 3) tells us whether the LLM is tracking the real signal or amplifying noise.
+If most of the risk comes from known conditions, the starting model already explains it, which is the *known condition* case. A lead is only interesting when the shared A–B part stays high after known conditions are removed.
 
-**Fallback if there is no LLM analyst.** If we drop the LLM analyst, the temporal analysis still runs in two layers:
+**Evidence card per lead.** Give the analyst one structured card per flagged location:
 
-1. **ARIMA + EGARCH on the run stream** (section 3): residual error over time, to find the shock window and its asymmetry.
-2. **GARCH on whatever model we are using.** Take the output series of the detection model itself, e.g., the Bayesian model's predicted joint false-clearance risk, its posterior φ or ρ_AB refit on a rolling window, or the LISA hotspot probability at the flagged location. Fit a GARCH to that series. This asks the same question as the LLM version: when the spatial evidence shifts, does the model's output become volatile, and does that volatility line up with the real shock window or show up in the shuffled nulls too?
+| Field | Example |
+|---|---|
+| Location and runs | Cell 14, 40 runs |
+| Joint false confirmations | 11 observed vs 3.2 expected given known conditions |
+| Posterior risk | 0.27 (90% interval 0.18–0.38) |
+| Risk split | known conditions 20%, spatial 25%, shared A–B 55% |
+| Cluster probability | High-High in 94% of posterior draws |
+| Time window | Volatility spike in episodes 31–44 (EGARCH) |
+| Permutation check | 99th percentile of location-shuffled and wrong-map nulls |
+| Check first | Map versions and parameters both A and B used in episodes 31–44 |
+
+The card tells the analyst where to look and how sure the model is. It does not name the shared input. The analyst still has to find and verify it in the source records, which keeps discovery credit honest.
+
+**GARCH on the detection model.** Fit a GARCH to the output series of the detection model itself, e.g., the predicted joint false-confirmation risk at a flagged location, ρ_AB refit on a rolling window, or the High-High probability over time. This shows whether the model's output becomes volatile when the spatial evidence shifts, and whether that volatility lines up with the real shock window from section 3 or also shows up in the shuffled nulls. A detector that swings just as much on shuffled data is reacting to noise.
+
+**Do we need language processing?** I don't think it should be part of detection. The analyst is human, and what they need is clear, checkable evidence, not generated prose. My suggestion:
+
+- **No LLM in the detection or ranking loop.** The output would vary from run to run, which breaks the "second reviewer can replay the decision" requirement.
+- **Deterministic plain-language summaries.** Fill a fixed sentence template from the card, e.g., "Cell 14: 11 joint false confirmations in 40 runs, about 3.4× what known conditions predict. 55% of the risk is shared between A and B. Elevated in episodes 31–44." The same inputs always produce the same text, so it is still white-box.
+- **Keep source records structured.** The generator controls the records, so log map versions and parameters as fields rather than free text. Then the analyst needs a filter, not NLP. Text processing only becomes worth it if we move to real logs written as free text, such as the AI infrastructure analogue.
 
 ## How this fits the existing design
 
 - The Bayesian joint model + bivariate LISA becomes the **spatial model arm**. The region table and source-search arms stay as baselines.
 - The ARIMA/EGARCH layer adds a **time window** to each lead, which should cut the number of source records the analyst has to inspect.
-- The semantic entropy analysis is an **additional outcome** for the synthetic LLM analyst. Without it, we run the GARCH on the detection model's output instead. Neither replaces the discovery and rule-replay checks.
-- Every spatial, temporal and analyst statistic gets a **permutation null** from the synthetic generator.
+- The evidence cards and risk split make the spatial arm **white-box** for the human analyst. The GARCH on the detection model's output checks that its flags are stable. Neither replaces the discovery and rule-replay checks.
+- Every spatial and temporal statistic gets a **permutation null** from the synthetic generator.
 - The four generator cases still apply. We should also add a temporal case: **a shared input that is wrong only for a time window** (e.g., the mis-entered missile speed) so the temporal layer has something to find.
 - Same rule as before: if the simpler baselines find the same dependency with similar effort, we report that.

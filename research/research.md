@@ -20,6 +20,6 @@ Keep three questions distinct:
 2. **Where does that happen more often than expected?** Use the spatial model to point the reviewer to a place worth checking.
 3. **What did the checks share?** Verify the omitted dependency from source records. Then replay a decision under the revised review rule.
 
-For the sprint, prioritize that full chain. Time-series modelling and repeated LLM responses are follow-up ideas. The experiment uses a human reviewer to judge whether the evidence supports changing the rule.
+For the sprint, prioritize that full chain. Time-series modelling is a follow-up idea. The experiment uses a human reviewer to judge whether the evidence supports changing the rule.
 
 Read the [worked example](examples.md), [research direction](direction.md), [experimental design](experimental-design.md), [Kundana's notes](additional-notes-from-kundana.md), [prior work](prior-work.md), and [weekend plan](sprint-plan.md).
