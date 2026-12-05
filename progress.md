@@ -2,11 +2,25 @@
 
 **Question.** Can spatial ML help an analyst find a dependency that a whole-system threat model missed, and can that finding support a security rule someone else can check?
 
+## Findings so far
+
+**The clearest result is that geography helped detect persistent faults and helped focus some searches for temporary faults.** These are different jobs. An alert says a map warrants investigation. A ranking tells someone where to look once an investigation is underway. A source record verifies what the two checks actually shared.
+
+| Question | Result from matched cases | Implication |
+|---|---|---|
+| Can a spatial alert find a persistent fault? | At 20 runs per episode, the static spatial scan and time-only scan both alerted on 13 cases. Spatial alone caught **21**, and time alone caught **2**. They issued **10** and **2** alerts, respectively, across 180 control maps. | The spatial scan found more persistent faults at its calibrated operating point. The extra control alerts matter when comparing the methods. |
+| Can adding location improve a temporary alert? | At 80 runs per episode, time-only and space-time both alerted on 18 cases. Time-only alone caught **13**, and space-time alone caught **6**. They issued **11** and **9** alerts, respectively, across 180 controls. | Time-only caught more temporary faults overall. The methods picked up some different cases. Combining their alerts would require calibrating the combined rule on fresh controls. |
+| Can location help a reviewer find a record within budget? | On 20 temporary cases, spatial ranking found **7** that the region ranking missed. One was found by both. On 20 persistent cases, spatial found **1** that regions missed, while regions found **5** that spatial missed. | Spatial ranking helped with temporary cases in this generator. It was weaker on persistent cases. The real-terrain and LLM-assisted tests also gave no advantage over regional or log review. |
+
+**The ranking result does not establish an end-to-end detection gain.** The ranking experiment already handed each method a map to review. Its separately calibrated alert flagged none of those maps. The newer scan experiment did raise alerts, but we have yet to evaluate a single workflow that scans, ranks, verifies a source, and replays the rule on the same unseen cases.
+
+**What we can claim now.** Spatial evidence can help at specific stages of an investigation under the tested synthetic conditions. Source records provide the evidence for a dependency. The rule replay shows what changes after verification and how many correct cases go to review. Human review time, performance on operational data, and whether the paired Bayesian field correlation is interpretable remain open.
+
 ## What we built
 
 - **Starting threat model.** In an offline fictional training simulator, two checks can agree because they use the same synthetic terrain map. A misplaced feature can affect both checks. Wrong confirmations can be spread across the time-ordered run log but cluster on the physical map. The analyst sees the [starting threat model](research/baseline-threat-model.md). The coordinator keeps the [scoring key](research/step-1-scoring-key.md) separate.
 - **Synthetic pilot.** [pilot.py](experiments/pilot.py) generates run logs, source records, regional error tables, and fixed-radius spatial evidence cards. It includes a planted shared map, uneven sampling, a documented condition, and a documented shared map. Separate maps are used for development, calibration, and testing.
-- **Blind analyst review.** [blind_review.py](experiments/blind_review.py) prepared 12 fresh trials, four per view. The views are a time-ordered log, a region table, and the spatial results. Reviewers can inspect up to 20 distinct source records per trial. The scorer checks the cited records, and a human judges the explanation. No trial responses have been recorded.
+- **Blind analyst review.** [blind_review.py](experiments/blind_review.py) prepared 12 fresh trials, four per view. Reviewers can inspect up to 20 distinct source records per trial. The scorer checks the cited records, and a human judges the explanation. Trial 01 has eight saved inspections. No human verdict has been submitted.
 - **Bayesian spatial model.** [bayesian_spatial.py](experiments/bayesian_spatial.py) implements [Step 3a.1](research/procedure.md#3a-spatial-and-temporal-methods). It estimates A's and B's error rates by cell, their spatial correlation, and the chance both are wrong on the same run. It saves posterior summaries and optional draws. After fixing the sampler, all reported estimates in the four-chain practice fit on 900 runs passed the exploratory split R-hat cutoff of 1.05. The largest was 1.025. Checks also covered probability consistency, reproducibility with the same seed, and invalid inputs.
 
 ## What the pilot showed
@@ -34,7 +48,7 @@ python -m experiments.terrain_pilot --topo pilot-output/terrain-inputs/topo.csv 
 - **Use geometry to guide investigation.** Compare errors against eligible runs so a busy area does not look unusual just because it produced more mistakes. Account for documented conditions before proposing a missing relationship. Use the source records to verify what the checks shared.
 - **Keep the analyst in the loop.** Kundana's evidence cards show the location, observed versus expected joint errors, and run IDs. A separate reviewer can replay the revised rule. Agreement on the same run is the primary outcome. Nearby errors and correlation between spatial effects answer different questions. [Kundana's notes](research/additional-notes-from-kundana.md)
 - **Keep the comparison fair.** Use the same inspection budget and source access across views. The current blind packets use the fixed-radius model and remain unchanged. Evaluate the Bayesian version separately on fresh maps. A practice fit checks sampling behavior. Held-out results are needed to assess calibration and discovery.
-- **Keep extensions scoped.** Moran's I, bivariate LISA, wrong-map comparisons, and time-series methods are proposed additions. Post-quantum signatures could authenticate an evidence record if long-term verification becomes relevant. The synthetic study leaves transfer to real AI infrastructure open.
+- **Keep extensions scoped.** Moran's I, raw-data bivariate LISA, and time-series diagnostics have been run. Posterior LISA was withheld on the refined map because the paired chains did not converge. A wrong-map human comparison and post-quantum authentication remain optional extensions.
 
 ## Follow-up evaluation
 
@@ -70,10 +84,26 @@ Each density used two seeds, with 60 held-out maps per positive case and 180 con
 
 Reproduce with `python -m experiments.scan_evaluation --output pilot-output/scan-study --seed 43000`. Repeat with seed 58000. Add `--runs-per-episode 80` and use a fresh output directory for the density check.
 
+### Local run through Step 3a.1
+
+Seed 62031 generated 12 maps each for development, calibration, and testing, with 900 runs per map. The fixed-radius view and region table each flagged all three planted test cases and none of the nine controls, using separately calibrated cutoffs. Across the three planted test cases, the top spatial lead contained a median of 59 records, with a median relevant share of 48%. The highest-ranked region contained a median of 463 records, with a median relevant share of 10%. This compares candidate sets. It leaves actual verification effort open. The run created 12 fresh review packets under `pilot-output/local-step-3-1/`. The original human trial remained separate.
+
+Step 3a.1 fit the paired A/B model and direct joint-error model on two development maps, one planted shared-source case and one uneven-sampling control. Each fit used four chains with 2,500 warmup iterations and 5,500 retained draws per chain. Maximum split R-hat was 1.026 and 1.019, respectively. The 90% intervals for A/B spatial correlation were wide, overlapped, and included zero on both maps. These two fits verify that the code ran and passed its exploratory convergence checks. They leave open whether the correlation can distinguish hidden sharing from controls. The outputs are in the run's coordinator folder.
+
+To reproduce in a fresh directory, run from the repository root:
+
+```powershell
+$run = 'pilot-output/local-step-3-1-reproduction'
+python -m experiments.blind_review setup $run --seed 62031
+foreach ($map in ('development-03', 'development-01')) {
+    python -m experiments.bayesian_spatial "$run/coordinator/pilot/analyst/$map/run-log.csv" --warmup 2500 --draws 5500 --output "$run/coordinator/$map-posterior.json"
+}
+```
+
 ## Next steps
 
-1. Run and score the blind trials. Compare verified discoveries, false leads, and records inspected by view.
-2. Evaluate Bayesian leads on fresh synthetic maps, including controls. Compare them against the region table and fixed-radius method at the same review budget.
-3. Save one decision record a second reviewer can replay and report the tradeoff between catching wrong confirmations and sending correct ones to review.
+1. Evaluate the full workflow on fresh maps. Report how many cases alert, how many alerts lead to a verified dependency within 20 inspections, and how many controls prompt review. Compare with the same-budget non-spatial workflow.
+2. Finish and score the human trials to measure verification effort. Keep the LLM-assisted results separate.
+3. Save one decision record a second reviewer can replay. Report the tradeoff between catching wrong confirmations and sending correct ones to review.
 
 See the [procedure](research/procedure.md) and [prior work](research/prior-work.md).
