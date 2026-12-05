@@ -8,11 +8,15 @@
 
 Use the fictional, offline missile-defense training simulator. Two components, A and B, produce checks of a simulated label. The simulator treats their agreement as independent confirmation. Draw the components, their known inputs and the confirmation step. In the hidden-dependency cases, leave one shared synthetic terrain map out of this starting diagram. Save a separate answer key with the true dependencies and expected outcomes.
 
+Use [Starting threat model v1](baseline-threat-model.md) as the analyst's starting packet. The [Step 1 scoring key](step-1-scoring-key.md) is for the experiment coordinator.
+
 ## 2. Generate the run log
 
 Use fictional coordinates and a fixed seed. For each run, save its ID, episode, time, location, both check outcomes, and the simulator's separate reference outcome. Save the map versions A and B used in a source log. Use the reference to label whether both checks were wrong **on the same run**.
 
-Create four types of case:
+Run `python pilot.py --output pilot-output` from the repository root for the first prototype. It writes the run log, source records, region table, and spatial evidence cards for each map. The coordinator directory contains case labels and a rule replay summary. Give reviewers only the files for their assigned view, the starting model, and controlled access to the source log. The pilot uses a fixed-radius neighborhood and an exploratory threshold calibrated on held-out control maps.
+
+The current pilot generates the first four cases. Add the fifth for the temporal extension:
 
 | Case | What to generate |
 |---|---|
@@ -30,7 +34,7 @@ Generate multiple maps for each case. Split by map before fitting so the final t
 2. **Region table.** Show the number and rate of same-run joint mistakes in each preset region.
 3. **Physical geometry.** Plot runs at their coordinates and estimate joint error rates using nearby runs. Start with a distance-weighted estimate. Use all eligible runs in the denominator and show when an area has sparse evidence. Compare against the expected rate after accounting for documented conditions. Look for patterns that cross the preset boundaries.
 
-Use the same underlying data and access to source records in all three views. The spatial view uses the methods in step 3a. A plausible wrong map is an optional control for whether reviewers use the actual geometry.
+Use the same underlying data and access to source records in all three views. The current pilot and blind packets use fixed-radius spatial estimates. Step 3a describes the planned Bayesian and temporal extensions. A plausible wrong map is an optional control for whether reviewers use the actual geometry.
 
 ## 3a. Spatial and temporal methods
 
@@ -71,6 +75,10 @@ The conditional variance shows the time window of a shock, such as a map version
 **Make each flag explainable.** Generate a fixed-format evidence card with the area, eligible run count, observed joint mistakes, expected count given documented conditions, spatial estimate, flag threshold, and run IDs. Add the posterior intervals for A's and B's error rates, the posterior of ρ_AB, the bivariate LISA cluster probability, the Moran's I residual check, the permutation percentile, and the EGARCH time window. Show the baseline and spatial estimates side by side. These are model comparisons. Percentages attributed to a shared cause would require separate evidence. The card gives the human analyst a place to look. The analyst identifies the shared input by inspecting source records.
 
 ## 4. Run the analyst review
+
+Set up fresh packets with `python blind_review.py setup blind-test`. Start a trial with `python blind_review.py review blind-test trial-01`. Open the matching reviewer packet, and use the prompt to inspect at most 20 distinct source records. Keep the coordinator folder closed until scoring. Finish with a decision and the records that support it. The script saves one response per trial.
+
+After all trials, run `python blind_review.py score blind-test`. A matching source citation is a mechanical check. The coordinator reads the explanation before awarding discovery credit.
 
 Give each reviewer the starting threat model, one view, and the same source-inspection budget. Keep the answer key hidden. Use matched maps and vary the order of the views so a reviewer never sees the same case twice. Record:
 
