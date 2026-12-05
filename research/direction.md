@@ -15,3 +15,7 @@ The research move is to compare what the system diagram makes visible with what 
 3. **Constraint.** The analyst changes a specific control rule, and another reviewer can check the evidence and reproduce the resulting decision.
 
 If the baseline already identifies the dependency or a simple regional comparison works as well, report that. A human should choose the candidate dependency and judge whether the evidence supports changing the rule. A post-quantum signature could authenticate the evidence record if long-term verification matters. [NIST ML-DSA standard](https://csrc.nist.gov/pubs/fips/204/final)
+
+## Kundana's additions
+
+Use a Bayesian spatial model to rank leads by how strongly the data support excess same-run joint errors. Add a wrong-map comparison if reviewer time permits. Keep bivariate LISA as an optional explanation of nearby error patterns. If the main experiment works, a time-window extension could use a temporary synthetic map-version error to ask when the dependency first appears. EGARCH and LLM semantic entropy remain exploratory. They need their own validation and success criteria. See [Kundana's full notes](additional-notes-from-kundana.md).

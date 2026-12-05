@@ -31,13 +31,17 @@ Include both truly safe and truly unsafe runs. Divide complete episodes into dev
 
 1. **System model and source search.** The analyst gets the baseline control diagram and can query the same source records with no spatial leads. This tests whether the omission is easy to find by inspection.
 2. **Region table.** Add counts and error rates in fixed regions. Use the same known conditions and analyst review budget.
-3. **Spatial model.** Add a regularized model that uses coordinates and the same known conditions. Fit the joint false-clearance probability among genuinely unsafe runs. Compare it with the non-spatial estimate and use areas of elevated predicted risk to prioritize review. Choose model settings and how many leads to show using development and calibration data. Freeze them before the test.
+3. **Spatial model.** For each run eligible for the confirmation check, record whether A and B were both wrong on that same run. Fit a Bayesian binomial model for these counts by location and documented condition. Use the number of eligible runs as the denominator, and compare a spatially smoothed estimate with a non-spatial model using the same conditions. Rank locations by posterior evidence that the joint-error rate exceeds the baseline by a prespecified amount. A BYM2 model is one candidate if there is enough time to fit and check it.
+
+Kundana's bivariate LISA idea can show whether A's errors occur near B's errors. This can help explain a lead, but the primary outcome uses paired checks from the same run. To test whether reviewers benefit from the actual map, add an optional fourth arm with a plausible map from a different, matched simulation. Match run density and map presentation where possible. Freeze thresholds, model settings and review budgets before the final test.
+
+For the synthetic null, generate additional maps with no omitted shared input while keeping the same sampling pattern and documented conditions. Check how often the procedure still flags a location on those maps. A posterior hotspot probability expresses model uncertainty about a location. Use the held-out null maps to measure how often the full procedure produces false leads.
 
 Use the same provenance fields and investigation budget in every arm. If one person reviews all arms, use different matched maps, shuffle arm order, and conceal the expected cases until scoring. Record this as a small analyst exercise. A deterministic source-review script can provide a reproducible secondary comparison if human review time is limited.
 
 ## Check the finding and the rule
 
-**Discovery passes** when the reviewer identifies the actual shared product, points to records showing that both feeds used it, and connects it to the affected controller decision. Score the share of hidden dependencies found and the share of reviewed leads that fail that evidence check. Also record time or number of source records inspected. Finding a location alone earns no dependency credit.
+**Discovery passes** when the reviewer identifies the actual shared map, points to records showing that both checks used it, and connects it to the simulator's confirmation decision. Score the share of hidden dependencies found and the share of reviewed leads that fail that evidence check. Also record time or number of source records inspected. Finding a location alone earns no dependency credit.
 
 **Revised constraint.** When both checks rely on the same map and their agreement is the only confirmation evidence, the simulator sends the case to review. Record the rule version, map version IDs and result. Give a second reviewer one case that should go to review and one that should pass the independence check. Ask them to replay the rule and explain the outcome. On held-out runs, report incorrect confirmations that passed, correct confirmations sent to review and overall review rate.
 

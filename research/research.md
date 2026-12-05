@@ -10,4 +10,16 @@ The run log records when and where each simulated case happened and whether its 
 
 This is a Track 2 study of how an interaction missed by the threat model changes a control decision. The same question applies to monitoring for fictional AI infrastructure when separate tools depend on one input. [Apart Research sprint brief](https://apartresearch.com/sprints/threat-intelligence-threat-modelling-2026)
 
-Read the [worked example](examples.md), [research direction](direction.md), [experimental design](experimental-design.md), [prior work](prior-work.md), and [weekend plan](sprint-plan.md).
+## How our ideas fit together
+
+The core test is whether spatial evidence helps someone find a dependency that the starting threat model missed. Kundana's Bayesian model adds a way to account for uneven numbers of runs and show how uncertain each lead is. Her wrong-map control tests whether the actual spatial evidence helps the reviewer.
+
+Keep three questions distinct:
+
+1. **Were both checks wrong on the same run?** Measure this directly against the simulator's reference.
+2. **Where does that happen more often than expected?** Use the spatial model to point the reviewer to a place worth checking.
+3. **What did the checks share?** Verify the omitted dependency from source records. Then replay a decision under the revised review rule.
+
+For the sprint, prioritize that full chain. Time-series modelling and repeated LLM responses are follow-up ideas. The experiment uses a human reviewer to judge whether the evidence supports changing the rule.
+
+Read the [worked example](examples.md), [research direction](direction.md), [experimental design](experimental-design.md), [Kundana's notes](additional-notes-from-kundana.md), [prior work](prior-work.md), and [weekend plan](sprint-plan.md).
