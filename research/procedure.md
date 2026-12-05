@@ -2,6 +2,8 @@
 
 **Question.** Can the physical geometry of errors help an analyst find a dependency missing from a whole-system threat model, and can that finding support a review rule someone else can check?
 
+**Dependency.** A dependency is a relationship where a component's result relies on another component, a shared input, or an operating condition. In this experiment, A and B both depend on the same terrain map if a change to that map can affect both checks. The dependency is *missing* if the starting threat model does not represent that shared input. Mistakes clustered in the same area give us a clue. The source records show whether the checks actually used the same map.
+
 ## 1. Freeze the starting threat model
 
 Use the fictional, offline missile-defense training simulator. Two components, A and B, produce checks of a simulated label. The simulator treats their agreement as independent confirmation. Draw the components, their known inputs and the confirmation step. In the hidden-dependency cases, leave one shared synthetic terrain map out of this starting diagram. Save a separate answer key with the true dependencies and expected outcomes.
