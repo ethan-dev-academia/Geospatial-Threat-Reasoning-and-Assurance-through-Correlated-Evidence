@@ -22,4 +22,4 @@ Keep three questions distinct:
 
 For the sprint, prioritize that full chain. Time-series modelling and repeated LLM responses are follow-up ideas. The experiment uses a human reviewer to judge whether the evidence supports changing the rule.
 
-Read the [worked example](examples.md), [research direction](direction.md), [experimental design](experimental-design.md), [Kundana's notes](additional-notes-from-kundana.md), [prior work](prior-work.md), and [weekend plan](sprint-plan.md).
+Start with the [procedure](procedure.md). See the [worked example](examples.md), [research direction](direction.md), [experimental design](experimental-design.md), [Kundana's notes](additional-notes-from-kundana.md), [prior work](prior-work.md), and [weekend plan](sprint-plan.md) for context.
