@@ -108,6 +108,10 @@ Two fresh batches of 60 maps each used held-out episodes from the same maps for 
 
 Review checks covered the four outcome probabilities summing to one, preservation of the specified individual error rates, and recovery of opposite association signs in a controlled two-stratum case. The earlier LLM-assisted pass was a blind review of evidence packets. These implementation and statistical checks were a separate self-review. Independent review, uncertainty about the individual error rates, and prediction on future episodes remain open.
 
+### Does the spatial scan rely on immediate neighbors?
+
+The original scan used a radius of one grid step. The new comparison scans radii of one, two, and three steps and calibrates a single threshold for the maximum across all three. At 20 runs per episode, using the original two sets of test maps, the multiscale static scan alerted on **36 of 60 persistent cases** and **9 of 180 controls**, versus **34 of 60** and **10 of 180** at radius one. Among its 41 alerts on planted cases, 23 selected radius two or three. The multiscale space-time scan alerted on **7 of 60 temporary cases** and **1 of 180 controls**, versus **5 of 60** and **5 of 180** at radius one. These are sensitivity checks on reused test maps. The Bayesian CAR model and LISA diagnostic still use immediate adjacency directly.
+
 ## Next steps
 
 1. Evaluate the full workflow on fresh maps. Report how many cases alert, how many alerts lead to a verified dependency within 20 inspections, and how many controls prompt review. Compare with the same-budget non-spatial workflow.

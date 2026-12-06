@@ -6,14 +6,31 @@ import random
 import statistics as stats
 from pathlib import Path
 
-from .bayesian_spatial import grid_precision
 from .pilot import write_csv, write_json
 from .study import CASES, SIDE, baseline, cell_of, generate
 
 
 EPISODES = 240
 WIDTHS = (20, 40, 80)
-MODES = ("time", "region_time", "space", "space_time")
+RADII = (1, 2, 3)
+MODES = ("time", "region_time", "space", "space_time", "multiscale_space", "multiscale_space_time")
+
+
+def neighborhoods(radius):
+    return [
+        [cell for cell in range(SIDE*SIDE)
+         if abs(cell % SIDE-center % SIDE) + abs(cell // SIDE-center // SIDE) <= radius]
+        for center in range(SIDE*SIDE)
+    ]
+
+
+def search_scales(args, widths, radii):
+    best = {"score": -math.inf, "radius": None}
+    for radius in radii:
+        candidate = search(*args, neighborhoods(radius), widths)
+        if candidate["score"] > best["score"]:
+            best = {**candidate, "radius": radius}
+    return best
 
 
 def prefix(values):
@@ -42,7 +59,6 @@ def search(excess, variance, counts, groups, widths):
 
 def scores(rows):
     size = SIDE*SIDE
-    neighbors = grid_precision(SIDE)[0]
     excess, variance, counts = ([[0.0]*EPISODES for _ in range(size)] for _ in range(3))
     for row in rows:
         cell, t = cell_of(row), row["episode"]
@@ -52,13 +68,14 @@ def scores(rows):
         counts[cell][t] += 1
     regions = [[i for i in range(size) if ((i%SIDE >= SIDE//2), (i//SIDE >= SIDE//2)) == (x, y)]
                for x in (False, True) for y in (False, True)]
-    neighborhoods = [[i, *adjacent] for i, adjacent in enumerate(neighbors)]
     args = excess, variance, counts
     return {
-        "time": search(*args, [range(size)], WIDTHS),
-        "region_time": search(*args, regions, WIDTHS),
-        "space": search(*args, neighborhoods, (EPISODES,)),
-        "space_time": search(*args, neighborhoods, WIDTHS),
+        "time": {**search(*args, [range(size)], WIDTHS), "radius": None},
+        "region_time": {**search(*args, regions, WIDTHS), "radius": None},
+        "space": search_scales(args, (EPISODES,), (1,)),
+        "space_time": search_scales(args, WIDTHS, (1,)),
+        "multiscale_space": search_scales(args, (EPISODES,), RADII),
+        "multiscale_space_time": search_scales(args, WIDTHS, RADII),
     }
 
 
@@ -128,7 +145,8 @@ def main():
                 if case == "temporary_shared" else None,
             }
     write_json(args.output/"summary.json", {
-        "seed": args.seed, "widths": WIDTHS, "runs_per_episode": args.runs_per_episode,
+        "seed": args.seed, "widths": WIDTHS, "radii": RADII,
+        "runs_per_episode": args.runs_per_episode,
         "calibration_per_control": args.calibration_per_control, "thresholds": thresholds,
         "results": summary,
     })
