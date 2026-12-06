@@ -100,6 +100,14 @@ foreach ($map in ('development-03', 'development-01')) {
 }
 ```
 
+### Can dependence vary by place and time?
+
+[dependence.py](experiments/dependence.py) estimates **excess joint error** directly: the chance both checks are wrong minus what independence would predict from their individual error rates. It compares constant, spatial, temporal, and space-time association while supplying the same simulator-known marginal rates to every model. This separates excess dependence from the simpler observation that both checks individually make more mistakes in one place.
+
+Two fresh batches of 60 maps each used held-out episodes from the same maps for scoring. The constant model had lower mean held-out log loss in every case type in both batches. On the temporary cases, the time-varying model came closest. Its mean log loss was higher by about 0.0003 per run in both batches. Halving its time bins from 40 to 20 episodes widened the gap on the second batch. The space-time estimates are useful as exploratory leads, and the predictive comparison favors pooling at the tested run density.
+
+Review checks covered the four outcome probabilities summing to one, preservation of the specified individual error rates, and recovery of opposite association signs in a controlled two-stratum case. The earlier LLM-assisted pass was a blind review of evidence packets. These implementation and statistical checks were a separate self-review. Independent review, uncertainty about the individual error rates, and prediction on future episodes remain open.
+
 ## Next steps
 
 1. Evaluate the full workflow on fresh maps. Report how many cases alert, how many alerts lead to a verified dependency within 20 inspections, and how many controls prompt review. Compare with the same-budget non-spatial workflow.
