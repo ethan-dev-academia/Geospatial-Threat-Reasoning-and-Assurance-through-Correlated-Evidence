@@ -236,11 +236,34 @@ def analyse(rows, chains, side, truth, rng):
     top = ranked[:10]
     scalars = {key: summarize([chain[key] for chain in chains])
                for key in ("alpha0", "kappa", "lambda", "enter", "leave", "shared_episodes")}
+    data = prepare(rows, side)
+    exposures = []
+    for episode in data["tallies"][window[0]:window[1]]:
+        exposure = Counter()
+        for (key, _), count in episode:
+            exposure[key] += count
+        exposures.append(exposure)
+    expected_excess = []
+    for chain in chains:
+        for z, footprint, alpha in zip(chain["z"], chain["footprint"], chain["alpha0"], strict=True):
+            active = Counter()
+            for state, exposure in zip(z[window[0]:window[1]], exposures, strict=True):
+                if state:
+                    active.update(exposure)
+            difference = 0.0
+            for key, count in active.items():
+                cell, _ = data["keys"][key]
+                a, b = data["marginals"][key]
+                normal = joint_probabilities(a, b, math.tanh(alpha))[3]
+                shared = joint_probabilities(a, b, math.tanh(alpha + footprint[cell]))[3]
+                difference += count * (shared-normal)
+            expected_excess.append(difference)
     return {
         "scalars": scalars,
         "max_split_rhat": max(v["split_rhat"] or 0 for v in scalars.values()),
         "p_shared_by_episode": probability,
         "window": window, "window_length": window[1] - window[0],
+        "window_expected_excess_joint_errors": stats.mean(expected_excess),
         "window_iou": iou(window, truth) if truth else None,
         "mean_p_shared_inside_truth": stats.mean(probability[truth[0]:truth[1]]) if truth else None,
         "mean_p_shared_outside_truth": stats.mean(probability[:truth[0]] + probability[truth[1]:]) if truth else None,
@@ -275,9 +298,11 @@ def main():
     parser.add_argument("--thin", type=int, default=3)
     parser.add_argument("--chains", type=int, default=4)
     parser.add_argument("--shuffles", type=int, default=8,
-                        help="Episode-order shuffles of the temporary map, fitted as a null")
+                        help="Episode-order shuffles per selected temporary map")
     parser.add_argument("--maps", nargs="+", default=list(MAPS), choices=list(MAPS))
     args = parser.parse_args()
+    if args.shuffles < 0:
+        parser.error("Use a nonnegative number of shuffles.")
     args.output.mkdir(parents=True, exist_ok=True)
     results = {"seed": args.seed, "side": args.side, "warmup": args.warmup,
                "draws_per_chain": args.draws, "thin": args.thin, "chains": args.chains,
@@ -289,18 +314,23 @@ def main():
             case, offset, share, truth = MAPS[name]
             rows = generate(args.seed + offset, case, hidden_share=share)
             jobs[name] = (rows, truth)
-        if args.shuffles and "temporary_shared" in args.maps:
-            rows = jobs["temporary_shared"][0]
+        matched_nulls = {}
+        for target in ("temporary_shared", "temporary_shared_strong"):
+            if target not in jobs or not args.shuffles:
+                continue
+            rows = jobs[target][0]
+            matched_nulls[target] = []
             for s in range(args.shuffles):
                 rng = random.Random(args.seed + 70000 + s)
                 order = list(range(240))
                 rng.shuffle(order)
-                jobs[f"null_shuffle_{s}"] = ([{**row, "episode": order[row["episode"]]} for row in rows], None)
+                name = f"null_{target}_{s}"
+                jobs[name] = ([{**row, "episode": order[row["episode"]]} for row in rows], None)
+                matched_nulls[target].append(name)
         tasks, owners = [], []
         for name, (rows, _) in jobs.items():
-            chains = 2 if name.startswith("null_") else args.chains
             data = prepare(rows, args.side)
-            for c in range(chains):
+            for c in range(args.chains):
                 tasks.append((data, args.side, args.warmup, args.draws, args.thin,
                               args.seed + 60000 + 1000 * c + len(owners)))
                 owners.append(name)
@@ -309,12 +339,11 @@ def main():
         chains = [chain for chain, owner in zip(done, owners) if owner == name]
         results["maps"][name] = analyse(rows, chains, args.side, truth,
                                         random.Random(args.seed + 80000))
-    nulls = [v for k, v in results["maps"].items() if k.startswith("null_")]
-    if nulls and "temporary_shared" in results["maps"]:
-        for name in ("temporary_shared", "temporary_shared_strong"):
-            if name in results["maps"]:
-                stat = results["maps"][name]["window_length"]
-                results["maps"][name]["window_length_shuffle_p"] = tail(stat, [n["window_length"] for n in nulls])
+    for target, names in matched_nulls.items():
+        observed = results["maps"][target]
+        for statistic in ("window_length", "window_expected_excess_joint_errors"):
+            values = [results["maps"][name][statistic] for name in names]
+            observed[f"{statistic}_shuffle_p"] = tail(observed[statistic], values)
     path.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
     print(f"Wrote {path}")
 

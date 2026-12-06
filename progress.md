@@ -149,6 +149,14 @@ On the strong map the model found both where and when. It found neither on the d
 
 **Next for Step 3b.** Use a window statistic that requires a non-negligible footprint (for example, expected excess joint errors inside the window). Run more shuffles and longer chains. Repeat over several seeds with `hidden_share` between 0.35 and 1.0 to find the planted signal size at which the window becomes recoverable.
 
+### Fresh Step 3b rerun
+
+**Higher-order spatial fit.** Seed 9730, 10×10 grid, four chains, 1,200 warmup and 2,400 sampling iterations per chain, retaining every third draw. On the fresh persistent map, 32 of 100 cells contained at least one planted run. The ten highest-ranked raw joint-residual cells contained five planted cells. Covariance LISA put eight planted cells in the top ten under both smoothers. The first-order fit's maximum split R-hat was 1.059 and the second-order fit's was 1.031. This repeats the localization signal on the fresh map. It gives no increase in top-ten hits from second-order smoothing on this seed.
+
+The uneven-sampling control had zero planted cells. Its highest second-order LISA probability was 0.962, above 0.754 on the planted map. The posterior mean association-field scale was also larger on the control (0.099 versus 0.061). Neither statistic separated the two maps on this seed. Treat the top-ten result as a ranking result after a map has been chosen for investigation. An alert threshold needs fresh controls across seeds and sampling densities.
+
+**Fresh Step 3b transition fit.** Seed 9730, 10×10 grid, four chains, 400 warmup and 800 sampling iterations per chain, retaining every second draw. The default-strength case produced no window. The strong case selected episodes 82–157, with 0.95 intersection-over-union against the planted window, and estimated 51.1 excess joint errors inside it. Its matched shuffled copy still produced a 95-episode window and estimated 42.1 excess joint errors. Both fits exceeded the exploratory convergence cutoff (maximum split R-hat 1.184 and 2.437). The new statistic checks window size and error impact together. With one shuffle per strength and unresolved chain warnings, this is a workflow check rather than validated timing detection.
+
 ## Next steps
 
 1. Evaluate the full workflow on fresh maps. Report how many cases alert, how many alerts lead to a verified dependency within 20 inspections, and how many controls prompt review. Compare with the same-budget non-spatial workflow.
