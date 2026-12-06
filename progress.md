@@ -112,6 +112,43 @@ Review checks covered the four outcome probabilities summing to one, preservatio
 
 The original scan used a radius of one grid step. The new comparison scans radii of one, two, and three steps and calibrates a single threshold for the maximum across all three. At 20 runs per episode, using the original two sets of test maps, the multiscale static scan alerted on **36 of 60 persistent cases** and **9 of 180 controls**, versus **34 of 60** and **10 of 180** at radius one. Among its 41 alerts on planted cases, 23 selected radius two or three. The multiscale space-time scan alerted on **7 of 60 temporary cases** and **1 of 180 controls**, versus **5 of 60** and **5 of 180** at radius one. These are sensitivity checks on reused test maps. The Bayesian CAR model and LISA diagnostic still use immediate adjacency directly.
 
+**Caveat on the radii.** On the 5×5 grid a three-step neighborhood around a central cell covers 21 of the 25 cells (84% of the map), and two steps covers 13 (52%). Scans that choose radius two or three are close to map-wide counts, not local clusters. Multiscale radii need a finer grid: on 10×10, three steps covers 25% of the map.
+
+### Second-order smoothing, third-order covariance and a space-time transition (Kundana)
+
+[Step 3b](research/procedure.md#3b-second-order-smoothing-third-order-covariance-and-the-space-time-transition) separates the mean (first order), spatial smoothing (second order) and the A–B covariance (third order), and finds the time window with a space-time transition model. Every Moran's I value is in [morans-i.md](research/morans-i.md). Seed 8080 and the same four maps as the Step 3a diagnostics: temporary shared (8480), hidden shared (8080), uneven sampling (8180) and known condition (8280). Each fit used 4 chains.
+
+**Why the paired fit failed before.** The generator holds individual error rates fixed, so A's and B's separate fields contain no planted signal. ρ_AB had nothing to estimate, and the chains drifted to opposite signs. With the covariance modelled as its own field, every estimate in all 16 higher-order fits passed split R-hat 1.05 (maximum 1.031).
+
+**The covariance field finds the persistent shared map.** On the 10×10 grid with the second-order smoother:
+
+| Map | Spread of association field, mean [90%] | Top-10 covariance LISA cells that are planted |
+|---|---:|---:|
+| Hidden shared | **0.226 [0.087, 0.398]** | **9/10** (8/10 with the first-order smoother) |
+| Temporary shared | 0.035 [0.002, 0.113] | 0/10 |
+| Uneven sampling | 0.109 [0.012, 0.253] | 0/10 |
+| Known condition | 0.047 [0.004, 0.124] | 0/10 |
+
+On the 5×5 grid the hidden map gave 0.167 [0.041, 0.311] and 7/10. The uneven-sampling control is a weak false lead: its oversampled corner reaches a LISA high-high probability of 0.93. Its raw joint residuals are also clustered before any model (Moran's I 0.219, conditional null p = 0.003). The spread of the association field separates it from the hidden map better than the LISA probability does.
+
+**Moran's I on smoothed fields does not show significance.** At both orders and on both grids, the posterior Moran's I of the covariance field never exceeded the value the smoother gives with no data (second order, 10×10: 0.73–0.79 against 0.85 from the prior). Moran's I measures smoothness, and the prior sets that. Significance has to come from the spread of the association field, the raw-residual Moran's I with its conditional null, and the control maps.
+
+**The planted temporary signal is below the noise.** With 35% of band runs sharing the map, the window adds about 9.5 extra joint errors to a 4,800-run map on average across 30 seeds. The map-wide noise SD is 16.5. EGARCH on the residuals after every order, including the covariance-hotspot-weighted series, found no window (shuffle p 0.30–1.0). The covariance field found nothing on that map either.
+
+**The transition model recovers the window when the signal is there** (10×10, 4 chains, 2,000 warmup and 3,000 draws):
+
+| Map | Window found | Overlap with 80–159 | P(shared) inside / outside | Top-10 footprint cells planted | Max split R-hat |
+|---|---|---:|---:|---:|---:|
+| Temporary, `hidden_share=1.0` | **69–158** | **0.87** | **0.75 / 0.25** | **10/10** | 1.26 |
+| Temporary, default 0.35 | 174–181 | 0.00 | 0.42 / 0.35 | 0/10 | 1.10 |
+| Hidden shared (persistent) | 183–212 | n/a | n/a | 9/10 | 1.11 |
+| Uneven sampling | 163–203 | n/a | n/a | 0/10 | 1.08 |
+| Known condition | none | n/a | n/a | 0/10 | 1.01 |
+
+On the strong map the model found both where and when. It found neither on the default map. The result is not yet a confirmed detection. Three fits still exceed R-hat 1.05 (the strong map's footprint scale at 1.26). The window-length shuffle test gives p = 0.22 against 8 episode-shuffled fits. One of those null fits produced a 98-episode window: when the fitted footprint collapses toward zero, the two states become indistinguishable and the switch path follows its prior. The uneven-sampling control also produced a 41-episode window. The persistent map should be shared in every episode, but it gave a partial window.
+
+**Next for Step 3b.** Use a window statistic that requires a non-negligible footprint (for example, expected excess joint errors inside the window). Run more shuffles and longer chains. Repeat over several seeds with `hidden_share` between 0.35 and 1.0 to find the planted signal size at which the window becomes recoverable.
+
 ## Next steps
 
 1. Evaluate the full workflow on fresh maps. Report how many cases alert, how many alerts lead to a verified dependency within 20 inspections, and how many controls prompt review. Compare with the same-budget non-spatial workflow.

@@ -17,7 +17,7 @@ BUDGET = 20
 CASES = ("hidden_shared", "uneven_sampling", "known_condition", "known_shared", "temporary_shared")
 
 
-def generate(seed, case, episodes=240, runs_per_episode=20, temporal_window=None):
+def generate(seed, case, episodes=240, runs_per_episode=20, temporal_window=None, hidden_share=0.35):
     """Keep marginal error rates fixed across the hidden dependency contrast."""
     rng = random.Random(seed)
     phase = rng.uniform(-0.16, 0.16)
@@ -33,7 +33,7 @@ def generate(seed, case, episodes=240, runs_per_episode=20, temporal_window=None
             documented = case == "known_condition" and patch
             declared = case == "known_shared" and patch
             temporary = case == "temporary_shared" and start <= episode < end
-            hidden = patch and (case == "hidden_shared" or temporary) and rng.random() < 0.35
+            hidden = patch and (case == "hidden_shared" or temporary) and rng.random() < hidden_share
             marginal = 0.45 if documented else 0.24
             p_joint = 0.16 if hidden or declared else marginal**2
             draw = rng.random()

@@ -57,6 +57,24 @@ python -m experiments.study --output pilot-output/refined-study --draws pilot-ou
 5. **Time of a temporary shared error.** Generate 240 independent episodes with a temporary shared-input case and an uneven-sampling control. Compare an AR(1) mean model with constant variance against a fixed candidate grid for EGARCH(1,1). Report variance fit gains, their shuffle tails, and the peak episode. Report the rolling mean peak separately. A variance peak need not identify the episode when an input changed.
 6. **Detector stability.** Compare constant variance with a GARCH(1,1) grid on AR(1) residuals of the rolling detector score. Recompute the rolling score after every shuffle so the null retains the overlap introduced by the rolling window. The rolling score is a simple proxy for detector output.
 
+## 3b. Second-order smoothing, third-order covariance and the space-time transition
+
+The generator holds A's and B's individual error rates fixed. A hidden shared map only changes how often both are wrong on the same run. So A's and B's separate fields carry no planted signal, and ρ_AB between them cannot find it. The signal lives in the A–B covariance. Step 3b models the orders separately, on a 10×10 grid (cells 0.2 wide, about 48 runs each). On the 5×5 grid the planted band is one cell wide and gets diluted inside every cell it crosses.
+
+```powershell
+python -m experiments.higher_order --side 10 --output pilot-output/higher-order-10x10
+python -m experiments.higher_order --side 5 --output pilot-output/higher-order
+python -m experiments.transition --side 10 --output pilot-output/transition-10x10
+python -m experiments.morans_report pilot-output/higher-order/higher-order.json pilot-output/higher-order-10x10/higher-order.json --transition pilot-output/transition-10x10/transition.json --output research/morans-i.md
+```
+
+1. **First order (mean).** A's and B's error rates given the documented conditions.
+2. **Second order (smoothing).** A's and B's log-odds get BYM2-style fields: a structured part with a second-order intrinsic GMRF prior (precision L², the lattice second-order random walk that penalizes curvature) plus independent cell noise. The prior is scaled so its marginal variances have geometric mean 1. The same model with a first-order ICAR (precision L) is fitted alongside for comparison.
+3. **Third order (covariance).** The same-run A–B association gets its own second-order smooth field. After fitting, each cell's joint error splits into an independence part (pA·pB) and a covariance part (p11 − pA·pB). The spread of the association field says whether the covariance varies by place at all. LISA runs on the covariance part in every posterior draw, and the share of draws in which a cell is high-high ranks the leads.
+4. **Moran's I at every stage.** Report raw residuals before fitting against a conditional null, the A, B, association and covariance fields after fitting at each order, and the posterior-predictive residuals. A smoothing prior is autocorrelated by construction, so each posterior Moran's I is reported next to the value the same smoother gives with no data. Clustering counts only if the posterior exceeds that prior value. All values go in [morans-i.md](morans-i.md).
+5. **Space-time transition.** The time window is found by a model, not read from a volatility peak. A two-state Markov switch z_t (normal or shared) runs over episodes. Each grid cell has a smooth positive footprint g_c (second-order prior). In the shared state, cell c's association rises by g_c. The switch is summed out with the forward algorithm while the footprint is sampled, then drawn exactly by forward-filter backward-sample. A's and B's individual rates come from the run log, shrunk toward the pooled rate, and not from the simulator. The window is the longest run of episodes with P(shared) > 0.5. It is compared with fits on episode-shuffled copies of the same map. The footprint gets the third-order LISA and Moran's I treatment.
+6. **Signal check.** `generate(..., hidden_share=)` controls the share of band runs that read the shared map (default 0.35). Fitting a map with `hidden_share=1.0` separates a method that fails from a generator that plants too little signal to find.
+
 **Evidence cards.** The follow-up exports observed and expected joint errors, eligible run counts, local statistics, and record IDs. A reviewer uses those IDs to inspect the underlying sources. The follow-up ranking evaluation uses the same maps and inspection budget for all three views. The generator fixes individual error probabilities across the hidden-input contrast, and sharing affects the chance of the two errors happening together. The simulation supplies the context-specific baseline rates. The follow-up is a benchmark of automated prioritization. Human review remains a separate evaluation.
 
 
