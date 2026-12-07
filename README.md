@@ -2,7 +2,7 @@
 
 Can spatial evidence help an analyst find a shared input that a whole-system threat model missed? This Track 2 project compares three ways to prioritize records from a fictional offline simulator. A separate replay tests what happens after an analyst verifies the shared input.
 
-## Start here
+## Overview
 
 - [Procedure](research/procedure.md) covers the threat model, experiment, and scoring.
 - [Evaluation](experiments/evaluation/) contains the ranking, alert, and civilian terrain comparisons.
