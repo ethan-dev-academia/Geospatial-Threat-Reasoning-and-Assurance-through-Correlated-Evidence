@@ -7,9 +7,9 @@ import statistics as stats
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from .bayesian_spatial import pair_probabilities
-from .pilot import write_csv, write_json
-from .study import CASES, SIDE, baseline, cell_of, error, generate
+from experiments.models.bayesian_spatial import pair_probabilities
+from experiments.review.pilot import write_csv, write_json
+from experiments.evaluation.study import CASES, SIDE, baseline, cell_of, error, generate
 
 
 ARMS = ("constant", "space", "time", "space_time")

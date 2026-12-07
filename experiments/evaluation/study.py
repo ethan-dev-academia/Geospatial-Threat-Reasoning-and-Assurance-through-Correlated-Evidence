@@ -8,8 +8,8 @@ import random
 import statistics as stats
 from pathlib import Path
 
-from .bayesian_spatial import grid_precision
-from .pilot import write_csv, write_json
+from experiments.models.bayesian_spatial import grid_precision
+from experiments.review.pilot import write_csv, write_json
 
 
 SIDE = 5

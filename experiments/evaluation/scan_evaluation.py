@@ -6,8 +6,8 @@ import random
 import statistics as stats
 from pathlib import Path
 
-from .pilot import write_csv, write_json
-from .study import CASES, SIDE, baseline, cell_of, generate
+from experiments.review.pilot import write_csv, write_json
+from experiments.evaluation.study import CASES, SIDE, baseline, cell_of, generate
 
 
 EPISODES = 240

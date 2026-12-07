@@ -19,8 +19,8 @@ import statistics as stats
 from multiprocessing import Pool
 from pathlib import Path
 
-from .bayesian_spatial import logistic, summarize
-from .study import SIDE, ar_residuals, baseline, error, generate, moran, tail, volatility
+from experiments.models.bayesian_spatial import logistic, summarize
+from experiments.evaluation.study import SIDE, ar_residuals, baseline, error, generate, moran, tail, volatility
 
 CONDITIONS = ((0, 0), (1, 0), (0, 1), (1, 1))
 HYPER = ("a0", "a1", "a2", "b0", "b1", "b2", "log_sigma_a", "log_sigma_b",

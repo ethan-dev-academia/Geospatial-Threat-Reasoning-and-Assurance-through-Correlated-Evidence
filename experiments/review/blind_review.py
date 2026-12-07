@@ -7,7 +7,7 @@ import random
 import time
 from pathlib import Path
 
-from .pilot import run_pilot, write_csv, write_json
+from experiments.review.pilot import run_pilot, write_csv, write_json
 
 
 ARMS = ("log", "region", "spatial")

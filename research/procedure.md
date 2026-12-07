@@ -6,15 +6,24 @@
 
 ## 1. Freeze the starting threat model
 
-Use the fictional, offline missile-defense training simulator. Two components, A and B, produce checks of a simulated label. The simulator treats their agreement as independent confirmation. Draw the components, their known inputs and the confirmation step. In the hidden-dependency cases, leave one shared synthetic terrain map out of this starting diagram. Save a separate answer key with the true dependencies and expected outcomes.
+The offline fictional simulator uses two components to check an exercise label. The controller accepts matching labels when the documented sources permit treating the checks as separate. A disagreement or a documented shared source sends the case to review. The failure of interest is a wrong label getting confirmed because the controller mistakes the checks' agreement for independent evidence.
 
-Use [Starting threat model v1](baseline-threat-model.md) as the analyst's starting packet. The [Step 1 scoring key](step-1-scoring-key.md) is for the experiment coordinator.
+```text
+Declared source A -> Check A --+
+                               +-> Confirmation controller -> Confirm or review
+Declared source B -> Check B --+
+
+Documented low-information condition -> A and B
+Separate simulator reference ---------> Evaluation only
+```
+
+The low-information condition is already represented and can raise both checks' error rates. In hidden-dependency cases, the underlying shared terrain map is absent from this starting model. The coordinator records the actual relationships and keeps the generated case assignments and source keys separate from the reviewer packet. This follows the systems-theoretic focus on control and feedback, and builds on established treatment of common causes. [STPA-Sec](https://doi.org/10.1145/2555938) · [NRC common-cause analysis](https://www.nrc.gov/reading-rm/doc-collections/nuregs/staff/sr2225/index)
 
 ## 2. Generate the run log
 
 Use fictional coordinates and a fixed seed. For each run, save its ID, episode, time, location, both check outcomes, and the simulator's separate reference outcome. Save the map versions A and B used in a source log. Use the reference to label whether both checks were wrong **on the same run**.
 
-Run `python -m experiments.pilot --output pilot-output` from the repository root for the first prototype. It writes the run log, source records, region table, and spatial evidence cards for each map. The coordinator directory contains case labels and a rule replay summary. Give reviewers only the files for their assigned view, the starting model, and controlled access to the source log. The pilot uses a fixed-radius neighborhood and an exploratory threshold calibrated on held-out control maps.
+Run `python -m experiments.review.pilot --output pilot-output` from the repository root for the first prototype. It writes the run log, source records, region table, and spatial evidence cards for each map. The coordinator directory contains case labels and a rule replay summary. Give reviewers only the files for their assigned view, the starting model, and controlled access to the source log. The pilot uses a fixed-radius neighborhood and an exploratory threshold calibrated on held-out control maps.
 
 The original pilot generates the first four cases. The follow-up study also generates the fifth.
 
@@ -41,16 +50,16 @@ Use the same underlying data and access to source records in all three views. Th
 Run the reproducible follow-up with these commands from the repository root. Use matching study settings in the first and third commands.
 
 ```powershell
-python -m experiments.study --output pilot-output/refined-study
-python -m experiments.bayesian_spatial pilot-output/refined-study/diagnostic-map.csv --warmup 2500 --draws 5500 --output pilot-output/refined-study/posterior.json --save-draws pilot-output/refined-study/draws.json
-python -m experiments.study --output pilot-output/refined-study --draws pilot-output/refined-study/draws.json --posterior pilot-output/refined-study/posterior.json
+python -m experiments.evaluation.study --output pilot-output/refined-study
+python -m experiments.models.bayesian_spatial pilot-output/refined-study/diagnostic-map.csv --warmup 2500 --draws 5500 --output pilot-output/refined-study/posterior.json --save-draws pilot-output/refined-study/draws.json
+python -m experiments.evaluation.study --output pilot-output/refined-study --draws pilot-output/refined-study/draws.json --posterior pilot-output/refined-study/posterior.json
 ```
 
 1. **Bayesian A and B models.** Fit the four paired outcomes with separate A and B rates, documented conditions, correlated proper CAR effects, independent cell noise, and a within-run association term. Fit a separate binomial model for the probability of both errors on the same run. Report 90% posterior intervals, split R-hat, and flagged estimates. The spatial correlation describes the fields. The source logs establish the shared input.
 
    The prototype fixes the CAR neighbor coupling at 0.85, uses a fixed residual scale, and gives the field correlation a prior proportional to `1 - rho^2` on `(-0.98, 0.98)`. The paired likelihood uses one common within-run association parameter. Since our generator can change within-run association while keeping marginal rates fixed, a fitted spatial correlation can respond to model mismatch. Use the direct joint-error fit for the main outcome and treat the paired spatial correlation as a sensitivity check.
 
-   **Local dependence comparison.** Run `python -m experiments.dependence --output pilot-output/local-dependence`. This directly estimates excess same-run errors: the joint error probability minus the product of the individual error probabilities. Compare a shared association within each documented context with association that varies by cell, by period, or by both. The controlled comparison supplies the same known marginal rates to every arm. Each local estimate uses an empirical-Bayes prior centered on other training strata in its context. Fit on training episodes and score the four paired outcomes on held-out interleaved episodes from the same map. This tests interpolation. Forecasting and evaluation on records with unknown marginal rates require separate tests.
+   **Local dependence comparison.** Run `python -m experiments.models.dependence --output pilot-output/local-dependence`. This directly estimates excess same-run errors: the joint error probability minus the product of the individual error probabilities. Compare a shared association within each documented context with association that varies by cell, by period, or by both. The controlled comparison supplies the same known marginal rates to every arm. Each local estimate uses an empirical-Bayes prior centered on other training strata in its context. Fit on training episodes and score the four paired outcomes on held-out interleaved episodes from the same map. This tests interpolation. Forecasting and evaluation on records with unknown marginal rates require separate tests.
 2. **Global Moran's I.** Compare spatial autocorrelation in context-adjusted cell residuals with a conditional simulation null that preserves locations and run counts. After fitting, compare observed and replicated residuals across posterior draws. These diagnostics address spatial fit on the exported map.
 3. **Bivariate LISA.** Compare A's cell effect with B's neighboring effects. When the paired model passes the exploratory convergence checks, report the share of paired posterior draws in which both are above average. This measures spatial overlap. Keep it separate from same-run joint error and use the direct joint model for that outcome. The script withholds posterior diagnostics for fits with unresolved chain warnings.
 4. **Null comparisons.** Record seeds and use a plus-one correction in shuffled-tail summaries. The local LISA shuffle is exploratory because it breaks B's spatial structure. The cross-map pairing check uses residual-map correlation as a proxy and leaves the Bayesian correlation posterior separate. The temporal null shuffles independent simulated episode scores and recomputes the rolling detector series. The max cutoff for operational spatial flags is calibrated on separate control maps.
@@ -62,10 +71,10 @@ python -m experiments.study --output pilot-output/refined-study --draws pilot-ou
 The generator holds A's and B's individual error rates fixed. A hidden shared map only changes how often both are wrong on the same run. So A's and B's separate fields carry no planted signal, and ρ_AB between them cannot find it. The signal lives in the A–B covariance. Step 3b models the orders separately, on a 10×10 grid (cells 0.2 wide, about 48 runs each). On the 5×5 grid the planted band is one cell wide and gets diluted inside every cell it crosses.
 
 ```powershell
-python -m experiments.higher_order --side 10 --output pilot-output/higher-order-10x10
-python -m experiments.higher_order --side 5 --output pilot-output/higher-order
-python -m experiments.transition --side 10 --output pilot-output/transition-10x10
-python -m experiments.morans_report pilot-output/higher-order/higher-order.json pilot-output/higher-order-10x10/higher-order.json --transition pilot-output/transition-10x10/transition.json --output pilot-output/morans-i.md
+python -m experiments.models.higher_order --side 10 --output pilot-output/higher-order-10x10
+python -m experiments.models.higher_order --side 5 --output pilot-output/higher-order
+python -m experiments.models.transition --side 10 --output pilot-output/transition-10x10
+python -m experiments.models.morans_report pilot-output/higher-order/higher-order.json pilot-output/higher-order-10x10/higher-order.json --transition pilot-output/transition-10x10/transition.json --output pilot-output/morans-i.md
 ```
 
 1. **First order (mean).** A's and B's error rates given the documented conditions.
@@ -83,9 +92,9 @@ For transition comparisons, shuffle episode order separately within each selecte
 
 ## 4. Run the analyst review
 
-Set up fresh packets with `python -m experiments.blind_review setup blind-test`. Start a trial with `python -m experiments.blind_review review blind-test trial-01`. Open the matching reviewer packet, and use the prompt to inspect at most 20 distinct source records. Keep the coordinator folder closed until scoring. Finish with a decision and the records that support it. The script saves one response per trial.
+Set up fresh packets with `python -m experiments.review.blind_review setup blind-test`. Start a trial with `python -m experiments.review.blind_review review blind-test trial-01`. Open the matching reviewer packet, and use the prompt to inspect at most 20 distinct source records. Keep the coordinator folder closed until scoring. Finish with a decision and the records that support it. The script saves one response per trial.
 
-After all trials, run `python -m experiments.blind_review score blind-test`. A matching source citation is a mechanical check. The coordinator reads the explanation before awarding discovery credit.
+After all trials, run `python -m experiments.review.blind_review score blind-test`. A matching source citation is a mechanical check. The coordinator reads the explanation before awarding discovery credit.
 
 Give each reviewer the starting threat model, one view, and the same source-inspection budget. Keep the answer key hidden. Use matched maps and vary the order of the views so a reviewer never sees the same case twice. Record:
 
@@ -93,7 +102,7 @@ Give each reviewer the starting threat model, one view, and the same source-insp
 - How many source records the reviewer inspected and how long it took.
 - Whether the reviewer found the planted dependency, rediscovered a known one, or followed a false lead.
 
-A spatial cluster earns discovery credit only when the reviewer identifies the omitted shared map and verifies that both checks used it. Compare the share of hidden dependencies found and false leads across the three views.
+A reviewer earns discovery credit by identifying the omitted shared map, citing the source record showing both checks used it, and explaining which controller assumption changes. An already documented dependency earns no discovery credit. Compare verified discoveries, false leads, and records inspected across the three views.
 
 ## 5. Write and replay the rule
 

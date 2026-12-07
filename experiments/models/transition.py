@@ -26,10 +26,10 @@ from collections import Counter
 from multiprocessing import Pool
 from pathlib import Path
 
-from .bayesian_spatial import summarize
-from .higher_order import (cell_index, iou, joint_probabilities, local_high_high, matvec,
+from experiments.models.bayesian_spatial import summarize
+from experiments.models.higher_order import (cell_index, iou, joint_probabilities, local_high_high, matvec,
                            elliptical_slice, rook_neighbors, smoother)
-from .study import generate, moran, tail
+from experiments.evaluation.study import generate, moran, tail
 
 SHRINK = 100   # pseudo-runs pulling each cell's marginal rate toward the pooled rate
 
