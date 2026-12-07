@@ -1,6 +1,6 @@
-# Spatial dependency discovery
+# Geospatial (GeoAI) Threat Reasoning and Assurance via Correlated Evidence
 
-Can spatial evidence help an analyst find a shared input that a whole-system threat model missed? This Track 2 project compares three ways to prioritize records from a fictional offline simulator. A separate replay tests what happens after an analyst verifies the shared input.
+Can spatial evidence help an analyst find a shared input that a whole-system threat model missed? This Track 2 project compares three ways to prioritize records from a fictional offline simulator.
 
 ## Overview
 
