@@ -4,10 +4,9 @@ Can spatial evidence help an analyst find a shared input that a whole-system thr
 
 ## Start here
 
-1. [Results snapshot](results/summary.csv) records the key counts with experiment and output names. [Progress](progress.md) gives the comparisons and caveats in more detail.
-2. [Procedure](research/procedure.md) describes the protocol. The [starting threat model](research/baseline-threat-model.md) is the analyst's starting document. The [scoring rubric](research/step-1-scoring-key.md) describes the synthetic cases.
-
-**Main finding.** Spatial ranking surfaced a shared-source joint error on 8 of 20 temporary-dependency maps within 20 record inspections. The region table found 1 of 20 and the error log found 0. The simpler rankings found more persistent cases. These results measure automated record prioritization. The human comparison remains incomplete, and the rule replay assumes that the shared source has already been verified.
+1. [Procedure](research/procedure.md) defines the experiment and its evaluation.
+2. [Starting threat model](research/baseline-threat-model.md) is the analyst's starting document. The [scoring rubric](research/step-1-scoring-key.md) describes the synthetic cases and how to judge findings.
+3. [Prior work](research/prior-work.md) explains the connection to whole-system security and assurance.
 
 ## Reproduce the main synthetic results
 
@@ -27,7 +26,13 @@ python -m experiments.scan_evaluation --output pilot-output/review-scan-58000 --
 | Record prioritization | `review-study-*/rankings.csv` | Count nonempty ranks by case and method across both batches. A rank is the first qualifying record within 20 inspections. |
 | Alerts | `review-scan-*/scans.csv` | Sum alerts by case and scan across both batches. Each map appears under every method. |
 
-For the dense scan, repeat both scan commands with `--runs-per-episode 80` and new output directories. See [the terrain test](progress.md#real-terrain-stress-test) for public input links. Bayesian and transition commands are in [Steps 3a and 3b](research/procedure.md#3a-spatial-and-temporal-methods). [Moran's I tables](research/morans-i.md) are a diagnostic snapshot. The newer matched-shuffle rerun is recorded in [Progress](progress.md#fresh-step-3b-rerun).
+For the dense scan, repeat both scan commands with `--runs-per-episode 80` and new output directories. Bayesian and transition commands are in [Steps 3a and 3b](research/procedure.md#3a-spatial-and-temporal-methods).
+
+For the civilian terrain test, save the public [MASS topo CSV](https://raw.githubusercontent.com/vincentarelbundock/Rdatasets/master/csv/MASS/topo.csv) and [Maungawhau elevation CSV](https://raw.githubusercontent.com/vincentarelbundock/Rdatasets/master/csv/datasets/volcano.csv) as `pilot-output/terrain-inputs/topo.csv` and `pilot-output/terrain-inputs/volcano.csv`, then run:
+
+```powershell
+python -m experiments.terrain_pilot --topo pilot-output/terrain-inputs/topo.csv --volcano pilot-output/terrain-inputs/volcano.csv --output pilot-output/terrain-results.json
+```
 
 ## Blind review
 

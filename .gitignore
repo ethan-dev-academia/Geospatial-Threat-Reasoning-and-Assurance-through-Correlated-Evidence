@@ -1,6 +1,8 @@
 /blind-test/
 /pilot-output/
 __pycache__/
+/submission.tex
+/submission-template.tex
 /submission.aux
 /submission.fls
 /submission.fdb_latexmk
