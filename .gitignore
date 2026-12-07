@@ -1,3 +1,10 @@
 /blind-test/
 /pilot-output/
 __pycache__/
+/submission.aux
+/submission.fls
+/submission.fdb_latexmk
+/submission.log
+/submission.out
+/submission.pdf
+/submission.synctex.gz

@@ -1,24 +1,36 @@
 # Spatial dependency discovery
 
-Can spatial analysis help an analyst find a dependency missed by a whole-system threat model? This project compares a run log, regional error rates, and spatial evidence using synthetic review cases. Reviewers verify any proposed dependency against source records.
+Can spatial evidence help an analyst find a shared input that a whole-system threat model missed? This Track 2 project compares three ways to prioritize records from a fictional offline simulator. A separate replay tests what happens after an analyst verifies the shared input.
 
-- [Procedure](research/procedure.md) defines the experiment.
-- [Progress](progress.md) records results, decisions, and open questions.
-- [Experiments](experiments/) contains the runnable Python modules.
+## Start here
 
-## Run from the repository root
+1. [Results snapshot](results/summary.csv) records the key counts with experiment and output names. [Progress](progress.md) gives the comparisons and caveats in more detail.
+2. [Procedure](research/procedure.md) describes the protocol. The [starting threat model](research/baseline-threat-model.md) is the analyst's starting document. The [scoring rubric](research/step-1-scoring-key.md) describes the synthetic cases.
 
-Use Python 3.11 or later. The experiments use the standard library.
+**Main finding.** Spatial ranking surfaced a shared-source joint error on 8 of 20 temporary-dependency maps within 20 record inspections. The region table found 1 of 20 and the error log found 0. The simpler rankings found more persistent cases. These results measure automated record prioritization. The human comparison remains incomplete, and the rule replay assumes that the shared source has already been verified.
 
-| Task | Command |
-|---|---|
-| Generate a pilot | `python -m experiments.pilot --output pilot-output/new-pilot` |
-| Resume an existing blind trial | `python -m experiments.blind_review review blind-test trial-01` |
-| Score a completed blind review | `python -m experiments.blind_review score blind-test` |
-| Generate the refined study | `python -m experiments.study --output pilot-output/refined-study` |
-| Compare spatial and temporal alerts | `python -m experiments.scan_evaluation --output pilot-output/scan-study` |
-| Second-order smoothing and third-order covariance fits | `python -m experiments.higher_order --side 10 --output pilot-output/higher-order-10x10` |
-| Space-time transition model | `python -m experiments.transition --output pilot-output/transition-10x10` |
-| Write every Moran's I value | `python -m experiments.morans_report <higher-order.json ...> --transition <transition.json> --output research/morans-i.md` |
+## Reproduce the main synthetic results
 
-See [Step 3a](research/procedure.md#3a-spatial-and-temporal-methods) for the Bayesian model and [the real-terrain test](progress.md#real-terrain-stress-test) for its public inputs. The ignored `pilot-output/` folder stores generated results. The ignored `blind-test/` folder stores review packets, answer keys, and saved responses.
+Run these commands from the repository root using Python 3.11 or later. The experiments use the standard library. Choose a new output directory if repeating the pilot.
+
+```powershell
+python -m experiments.pilot --output pilot-output/review-pilot --seed 42
+python -m experiments.study --output pilot-output/review-study-8080 --seed 8080 --replicates 8
+python -m experiments.study --output pilot-output/review-study-9121 --seed 9121 --replicates 12
+python -m experiments.scan_evaluation --output pilot-output/review-scan-43000 --seed 43000
+python -m experiments.scan_evaluation --output pilot-output/review-scan-58000 --seed 58000
+```
+
+| Check | Generated table | How to read it |
+|---|---|---|
+| Rule replay | `review-pilot/coordinator/scoring-key.csv` | Sum wrong confirmations before and after the rule for the three `test` maps with case `hidden_shared`. Additional reviews include correct cases. |
+| Record prioritization | `review-study-*/rankings.csv` | Count nonempty ranks by case and method across both batches. A rank is the first qualifying record within 20 inspections. |
+| Alerts | `review-scan-*/scans.csv` | Sum alerts by case and scan across both batches. Each map appears under every method. |
+
+For the dense scan, repeat both scan commands with `--runs-per-episode 80` and new output directories. See [the terrain test](progress.md#real-terrain-stress-test) for public input links. Bayesian and transition commands are in [Steps 3a and 3b](research/procedure.md#3a-spatial-and-temporal-methods). [Moran's I tables](research/morans-i.md) are a diagnostic snapshot. The newer matched-shuffle rerun is recorded in [Progress](progress.md#fresh-step-3b-rerun).
+
+## Blind review
+
+Create fresh packets with `python -m experiments.blind_review setup blind-test`. Resume an existing trial with `python -m experiments.blind_review review blind-test trial-01`. After the trials, run `python -m experiments.blind_review score blind-test`. Keep the coordinator folder closed during review.
+
+Generated results and blind-review files stay in ignored `pilot-output/` and `blind-test/` directories.
