@@ -2,6 +2,8 @@
 
 Can spatial evidence help an analyst find a shared input that a whole-system threat model missed? This Track 2 project compares three ways to prioritize records from a fictional offline simulator.
 
+LLM Disclosure: Claude Code (Opus 5.5) Supported Documentation and Code Cleanup Efforts
+
 ## Overview
 
 - [Procedure](research/procedure.md) covers the threat model, experiment, and scoring.
